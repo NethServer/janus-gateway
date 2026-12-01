@@ -34,7 +34,7 @@ Run ``rpmbuild`` defining additional compilation flags. For instance: ::
 
 The build requires a modern GCC version with libasan and libubsan dependencies. On CentOS 7 it is possible to install it from SCLo.
 
-See also the ``.travis.yml`` in this repository for more information.
+See ``.github/workflows/make-rpms.yml`` for the CentOS 7 builder image.
 
 Once the RPM with additional libraries is installed:
 
@@ -78,9 +78,12 @@ Building a release RPM
 3. Write the %changelog entry in the .spec file
 4. Commit the above changes
 5. Create a git tag that starts with a digit. Do not use any "-" (minus) sign! E.g.: 0.12.1r2
-6. Push the tag and the commit to start the automated build on Travis CI
+6. Push the tag and the commit to start the Make RPMs workflow in GitHub Actions
 
-Builds started from a tagged commit are published to "updates"!
+The workflow keeps the built RPMs as artifacts. When the repository publishing
+secrets are configured, untagged builds on ``master`` go to ``testing`` and
+tagged builds go to ``updates``. To rebuild an existing release, run Make RPMs
+on ``master`` with the release tag as input.
 
 More information: https://docs.nethserver.org/projects/nethserver-devel/en/v7/building_rpms.html
 

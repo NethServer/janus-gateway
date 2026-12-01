@@ -1,0 +1,88 @@
+name: Make RPMs
+
+on:
+  push:
+    branches: [master]
+    tags: ['[0-9]*', '!*-*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to rebuild (optional)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  make-rpm:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-22.04
+    env:
+      DEST_ID: core
+      NSVER: '7'
+      BUILDER_IMAGE: ghcr.io/nethserver/makerpms:devtoolset7@sha256:f4fe0a31c749ef60800ddd3ab8216fb8622322d9511c481c0743c284c0dd2bea
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Build RPMs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          YUM_ARGS: --setopt=reposdir=/build-repos --setopt=timeout=10 --setopt=retries=2
+        run: |
+          mkdir -p "$RUNNER_TEMP/build-repos"
+          cp .github/centos7-build.repo "$RUNNER_TEMP/build-repos/"
+
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" == [0-9]* && "$RELEASE_TAG" != *[-/]* ]]
+            git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"
+            git merge-base --is-ancestor "refs/tags/$RELEASE_TAG^{commit}" HEAD
+            git checkout --detach "refs/tags/$RELEASE_TAG"
+          fi
+
+          docker run --name makerpms \
+            --hostname "$GITHUB_RUN_ID-$GITHUB_RUN_NUMBER.nethserver.org" \
+            --volume "$GITHUB_WORKSPACE:/srv/makerpms/src:ro" \
+            --volume "$RUNNER_TEMP/build-repos:/build-repos:ro" \
+            --env NSVER --env GITHUB_HEAD_REF --env GITHUB_REF --env YUM_ARGS \
+            "$BUILDER_IMAGE" scl enable devtoolset-9 -- makerpms-github janus-gateway.spec
+
+          mkdir -p "$RUNNER_TEMP/janus-rpms"
+          docker cp makerpms:/srv/makerpms/rpmbuild/RPMS "$RUNNER_TEMP/janus-rpms/"
+          docker cp makerpms:/srv/makerpms/rpmbuild/SRPMS "$RUNNER_TEMP/janus-rpms/"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: janus-gateway-rpms
+          path: ${{ runner.temp }}/janus-rpms/**/*.rpm
+          if-no-files-found: error
+
+      - name: Publish RPMs
+        if: github.event_name != 'pull_request' && github.repository == 'NethServer/janus-gateway'
+        env:
+          ENDPOINTS_PACK: ${{ secrets.endpoints_pack }}
+          SECRET: ${{ secrets.secret }}
+          SECRET_URL: ${{ secrets.secret_url }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/master ]] &&
+            git describe --exact-match --tags --match '[0-9]*' --exclude '*-*' HEAD >/dev/null 2>&1; then
+            echo 'The tag-triggered build handles release publication.'
+            exit 0
+          fi
+
+          if [[ -z "$ENDPOINTS_PACK" || -z "$SECRET" || -z "$SECRET_URL" ]]; then
+            echo '::notice::RPM repository publishing is unavailable without the configured secrets.'
+            exit 0
+          fi
+
+          docker commit makerpms nethserver/janus-rpm-build
+          docker run --rm \
+            --env GITHUB_ACTIONS=1 \
+            --env DEST_ID --env NSVER --env GITHUB_RUN_ID --env GITHUB_REPOSITORY \
+            --env ENDPOINTS_PACK --env SECRET --env SECRET_URL \
+            nethserver/janus-rpm-build uploadrpms-github
