@@ -1,13 +1,15 @@
-%define janus_commit 1c4b1106867ffc4f49a01df02cb785996ca4fa0b
+%define janus_commit af70d76a52d9d8d833b3db65a17a24ce1d51175f
 
 Name:    janus-gateway
-Version: 0.12.3
+Version: 0.16.5
 Release: 1%{?dist}
 Summary: General purpose WebRTC gateway
 License: GPLv3
 URL: https://github.com/NethServer/janus-gateway
 Source0: https://github.com/meetecho/janus-gateway/archive/%{janus_commit}.tar.gz
 Source1: janus-gateway.service
+Patch0: janus-textroom-legacy-libcurl.patch
+Patch1: janus-thread-stack-legacy-glibc.patch
 BuildRequires: gengetopt, libtool, autoconf, automake
 BuildRequires: jansson-devel, openssl-devel, libsrtp23-devel, glib-devel, opus-devel, libogg-devel, libcurl-devel, libwebsockets-devel, libconfig-devel
 BuildRequires: libmicrohttpd-devel >= 0.9.59
@@ -26,7 +28,7 @@ Requires: libmicrohttpd >= 0.9.59
 Janus is an open source, general purpose, WebRTC gateway designed and developed by Meetecho.
 
 %prep
-%autosetup -n janus-gateway-%{janus_commit}
+%autosetup -n janus-gateway-%{janus_commit} -p1
 
 %build
 ./autogen.sh
@@ -69,6 +71,11 @@ rm -rf %{buildroot}
 %systemd_postun
 
 %changelog
+* Mon Nov 30 2026 Stefano Fancello <gentoo.stefano@gmail.com> - 0.16.5-1
+- Update Janus Gateway to 0.16.5
+- Fix the TextRoom build with CentOS 7 libcurl
+- Enforce the minimum thread stack size on CentOS 7 glibc
+
 * Fri Sep 30 2022 Stefano Fancello <stefano.fancello@nethesis.it> - 0.12.3-1
 - Update Janus Gateway to 0.12.3 - nethesis/dev#6178
 

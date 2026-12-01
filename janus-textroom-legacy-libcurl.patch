@@ -1,0 +1,8 @@
+--- a/plugins/janus_textroom.c
++++ b/plugins/janus_textroom.c
+@@ -568,2 +568,5 @@
+ #include <curl/curl.h>
++#ifndef CURL_AT_LEAST_VERSION
++#define CURL_AT_LEAST_VERSION(x,y,z) 0
++#endif
+ #endif

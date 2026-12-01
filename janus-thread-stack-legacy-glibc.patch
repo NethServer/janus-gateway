@@ -1,0 +1,33 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -439,2 +439,4 @@
++AC_CHECK_FUNCS([pthread_getattr_default_np pthread_setattr_default_np])
++
+ AM_CONDITIONAL([ENABLE_LIBSRTP_2], false)
+ AS_IF([test "x$enable_libsrtp2" != "xno"],
+--- a/janus.c
++++ b/janus.c
+@@ -4282,3 +4282,3 @@
+ gint main(int argc, char *argv[]) {
+-#if defined(__linux__)
++#if defined(__linux__) && defined(HAVE_PTHREAD_GETATTR_DEFAULT_NP) && defined(HAVE_PTHREAD_SETATTR_DEFAULT_NP)
+ 	{
+@@ -4294,5 +4294,18 @@
+ 		}
+ 	}
++#elif defined(__linux__) && defined(__GLIBC__)
++	/* Older glibc exposes the default stack size through an initialized attribute. */
++	pthread_attr_t attr;
++	size_t size = 0;
++	int status = pthread_attr_init(&attr);
++	if(status == 0) {
++		status = pthread_attr_getstacksize(&attr, &size);
++		pthread_attr_destroy(&attr);
++	}
++	if(status != 0 || size < 512 * 1024) {
++		g_printerr("Janus requires a default thread stack of at least 512 KiB.\n");
++		return EXIT_FAILURE;
++	}
+ #endif
+ 	/* Core dumps may be disallowed by parent of this process; change that */
+ 	struct rlimit core_limits;
