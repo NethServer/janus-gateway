@@ -5,6 +5,28 @@ janus-gateway
 Janus Gateway RPM https://github.com/meetecho/janus-gateway
 
 
+Building RPMs
+=============
+
+The `Make RPMs workflow`_ builds the CentOS 7 RPMs on pushes to ``master``,
+pull requests, and release tag pushes. Download the source and binary RPMs
+from the ``janus-gateway-rpms`` artifact on the workflow run page.
+
+To release a new RPM, update the upstream commit, ``Version``, ``Release``,
+and ``%changelog`` in ``janus-gateway.spec`` as needed. Commit the changes and
+push the release tag. The tag must start with a digit and contain no hyphens
+(for example, ``0.16.5``).
+
+To rebuild an existing release, select **Run workflow** on ``master`` and
+enter its tag in ``release_tag``. Leave the field empty to build ``master``.
+
+When publishing credentials are configured, untagged ``master`` builds go to
+``testing`` and release builds go to ``updates``. Pull request builds produce
+downloadable artifacts only.
+
+.. _Make RPMs workflow: https://github.com/NethServer/janus-gateway/actions/workflows/make-rpms.yml
+
+
 Configuration
 =============
 
@@ -28,9 +50,9 @@ Detailed trace
 It is possible to build the RPM with additional libraries that send to standard output a detailed trace
 and detect memory leaks and faults. This is useful for upstream developers to debug a server crash.
 
-Run ``rpmbuild`` defining additional compilation flags. For instance: ::
+For a local debug build, run ``rpmbuild`` with additional compilation flags: ::
 
-    $ rpmbuild -D 'dist .ns7' -D 'dbgflags -O0 -fno-omit-frame-pointer -g3 -ggdb3 -fsanitize=address,undefined' janus-gateway.spec
+    $ rpmbuild -ba -D 'dist .ns7' -D 'dbgflags -O0 -fno-omit-frame-pointer -g3 -ggdb3 -fsanitize=address,undefined' janus-gateway.spec
 
 The build requires a modern GCC version with libasan and libubsan dependencies. On CentOS 7 it is possible to install it from SCLo.
 
@@ -69,21 +91,4 @@ To clean up the above setup: ::
     systemctl daemon-reload
 
 Then restart the service.
-
-Building a release RPM
-======================
-
-1. Ensure the release commit hash is set in the .spec file
-2. Fix the .spec file Version and Release tag
-3. Write the %changelog entry in the .spec file
-4. Commit the above changes
-5. Create a git tag that starts with a digit. Do not use any "-" (minus) sign! E.g.: 0.12.1r2
-6. Push the tag and the commit to start the Make RPMs workflow in GitHub Actions
-
-The workflow keeps the built RPMs as artifacts. When the repository publishing
-secrets are configured, untagged builds on ``master`` go to ``testing`` and
-tagged builds go to ``updates``. To rebuild an existing release, run Make RPMs
-on ``master`` with the release tag as input.
-
-More information: https://docs.nethserver.org/projects/nethserver-devel/en/v7/building_rpms.html
 
